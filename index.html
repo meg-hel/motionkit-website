@@ -21,7 +21,7 @@ $('connect').onclick=async()=>{if(connecting)return;$('error').textContent='';if
     filters: [
         { name: "Calliope mini [vivop]" }
     ],
-    optionalServices: [UART_SERVICE]
+    optionalServices: [SERVICE]
 });device.addEventListener('gattserverdisconnected',disconnected);const server=await device.gatt.connect();const service=await server.getPrimaryService(SERVICE);ch=await service.getCharacteristic(RX);generation++;clearInput();status();send(command());}catch(e){$('error').textContent='Verbindung fehlgeschlagen: '+e.message;if(device?.gatt?.connected)device.gatt.disconnect();disconnected();}finally{connecting=false;$('connect').disabled=false;}};
 setInterval(()=>{if(pointer!==null&&connected())send(command());},50);status();display();
 </script></body></html>
