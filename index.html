@@ -17,6 +17,11 @@ function bind(el,start){el.addEventListener('pointerdown',e=>{if(!connected()||p
 document.querySelectorAll('[data-dir]').forEach(b=>bind(b,()=>{dir=b.dataset.dir;display();send(command());}));
 window.addEventListener('blur',stop);document.addEventListener('visibilitychange',()=>{if(document.hidden)stop();});
 function disconnected(){generation++;pending=null;ch=null;clearInput();status();}
-$('connect').onclick=async()=>{if(connecting)return;$('error').textContent='';if(connected()){stop();device.gatt.disconnect();disconnected();return;}if(!navigator.bluetooth){$('error').textContent='Web Bluetooth fehlt. iPhone: Bluefy, Android: Chrome.';return;}connecting=true;$('connect').disabled=true;try{device=await navigator.bluetooth.requestDevice({acceptAllDevices:true,optionalServices:[SERVICE]});device.addEventListener('gattserverdisconnected',disconnected);const server=await device.gatt.connect();const service=await server.getPrimaryService(SERVICE);ch=await service.getCharacteristic(RX);generation++;clearInput();status();send(command());}catch(e){$('error').textContent='Verbindung fehlgeschlagen: '+e.message;if(device?.gatt?.connected)device.gatt.disconnect();disconnected();}finally{connecting=false;$('connect').disabled=false;}};
+$('connect').onclick=async()=>{if(connecting)return;$('error').textContent='';if(connected()){stop();device.gatt.disconnect();disconnected();return;}if(!navigator.bluetooth){$('error').textContent='Web Bluetooth fehlt. iPhone: Bluefy, Android: Chrome.';return;}connecting=true;$('connect').disabled=true;try{device = await navigator.bluetooth.requestDevice({
+    filters: [
+        { name: "Calliope mini [vivop]" }
+    ],
+    optionalServices: [UART_SERVICE]
+});device.addEventListener('gattserverdisconnected',disconnected);const server=await device.gatt.connect();const service=await server.getPrimaryService(SERVICE);ch=await service.getCharacteristic(RX);generation++;clearInput();status();send(command());}catch(e){$('error').textContent='Verbindung fehlgeschlagen: '+e.message;if(device?.gatt?.connected)device.gatt.disconnect();disconnected();}finally{connecting=false;$('connect').disabled=false;}};
 setInterval(()=>{if(pointer!==null&&connected())send(command());},50);status();display();
 </script></body></html>
