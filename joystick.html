@@ -1,23 +1,712 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>MotionKit – Joystick</title><style>
-*{box-sizing:border-box}body{margin:0;background:#101827;color:#f8fafc;font-family:system-ui}main{max-width:650px;margin:auto;padding:18px;display:grid;gap:14px}h1{margin:0;font-size:clamp(22px,5vw,30px)}button{border:0;border-radius:14px;background:#81C7F5;color:#173b53;font:700 17px system-ui;padding:15px;touch-action:none;cursor:pointer}button:disabled{opacity:.45}.joy{position:relative;width:min(100%,65dvh,600px);aspect-ratio:1;margin:15px auto;border:4px solid #40536d;border-radius:50%;background:radial-gradient(circle,#243449 0 12%,#1b293c 13% 48%,#172235 49%);touch-action:none;user-select:none}.joy:before,.joy:after{content:'';position:absolute;background:#42546b}.joy:before{width:2px;top:6%;bottom:6%;left:50%}.joy:after{height:2px;left:6%;right:6%;top:50%}.stick{position:absolute;width:28%;height:28%;left:36%;top:36%;border-radius:50%;background:linear-gradient(145deg,#b6e3ff,#81C7F5);border:4px solid #93c5fd;pointer-events:none}p,small{text-align:center;color:#cbd5e1}#error{color:#fca5a5} [hidden]{display:none!important}
-</style></head><body><main><header><h1>🕹️ MotionKit – Joystick</h1><div id="status" role="status">Nicht verbunden</div></header><button id="connect">Bluetooth verbinden</button><section id="joystickPanel"><div id="joy" class="joy"><div id="stick" class="stick"></div></div><p>Links/Rechts: <b id="xval">0</b> · Vor/Zurück: <b id="yval">0</b></p><p>Joystick bewegen: fahren · Loslassen: stoppen</p></section><div id="error" role="alert"></div><small>iPhone: Bluefy · Android: Chrome · Calliope mini V2</small></main><script>
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>MotionKit – Joystick</title>
+
+<style>
+
+* {
+    box-sizing: border-box;
+}
+
+/* Textauswahl und iOS-Kontextmenü verhindern */
+
+html, body, button, .joy, .joy * {
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+    -webkit-tap-highlight-color: transparent;
+}
+
+.joy, .joy * {
+    touch-action: none;
+    -webkit-user-drag: none;
+}
+
+body {
+    margin: 0;
+    background: #101827;
+    color: #f8fafc;
+    font-family: system-ui;
+}
+
+main {
+    max-width: 650px;
+    margin: auto;
+    padding: 18px;
+    display: grid;
+    gap: 14px;
+}
+
+h1 {
+    margin: 0;
+    font-size: clamp(22px,5vw,30px);
+}
+
+button {
+    border: 0;
+    border-radius: 14px;
+    background: #81C7F5;
+    color: #173b53;
+    font: 700 17px system-ui;
+    padding: 15px;
+    touch-action: none;
+    cursor: pointer;
+}
+
+button:disabled {
+    opacity: .45;
+}
+
+/* Joystick */
+
+.joy {
+    position: relative;
+    width: min(100%,65dvh,600px);
+    aspect-ratio: 1;
+    margin: 15px auto;
+    border: 4px solid #40536d;
+    border-radius: 50%;
+    background: radial-gradient(
+        circle,
+        #243449 0 12%,
+        #1b293c 13% 48%,
+        #172235 49%
+    );
+    touch-action: none;
+    user-select: none;
+}
+
+.joy:before,
+.joy:after {
+    content: '';
+    position: absolute;
+    background: #42546b;
+    pointer-events: none;
+}
+
+.joy:before {
+    width: 2px;
+    top: 6%;
+    bottom: 6%;
+    left: 50%;
+}
+
+.joy:after {
+    height: 2px;
+    left: 6%;
+    right: 6%;
+    top: 50%;
+}
+
+.stick {
+    position: absolute;
+    width: 28%;
+    height: 28%;
+    left: 36%;
+    top: 36%;
+    border-radius: 50%;
+    background: linear-gradient(
+        145deg,
+        #b6e3ff,
+        #81C7F5
+    );
+    border: 4px solid #93c5fd;
+    pointer-events: none;
+}
+
+p, small {
+    text-align: center;
+    color: #cbd5e1;
+}
+
+#error {
+    color: #fca5a5;
+}
+
+[hidden] {
+    display: none !important;
+}
+
+</style>
+</head>
+
+<body>
+
+<main>
+
+<header>
+
+    <h1>🕹️ MotionKit – Joystick</h1>
+
+    <div id="status" role="status">
+        Nicht verbunden
+    </div>
+
+</header>
+
+<button id="connect">
+    Bluetooth verbinden
+</button>
+
+<section id="joystickPanel">
+
+    <div id="joy" class="joy">
+
+        <div id="stick" class="stick"></div>
+
+    </div>
+
+    <p>
+        Links/Rechts:
+        <b id="xval">0</b>
+        · Vor/Zurück:
+        <b id="yval">0</b>
+    </p>
+
+    <p>
+        Joystick bewegen: fahren · Loslassen: stoppen
+    </p>
+
+</section>
+
+<div id="error" role="alert"></div>
+
+<small>
+    iPhone: Bluefy · Android: Chrome · Calliope mini V2
+</small>
+
+</main>
+
+<script>
+
 'use strict';
-const $=id=>document.getElementById(id), joy=$('joy'), stick=$('stick'), encoder=new TextEncoder();
-const SERVICE='6e400001-b5a3-f393-e0a9-e50e24dcca9e', RX='6e400003-b5a3-f393-e0a9-e50e24dcca9e';
-let device=null,ch=null,busy=false,pending=null,generation=0,pointer=null,dir=null,x=0,y=0,connecting=false;
-const connected=()=>!!(device?.gatt?.connected&&ch);
-function status(){ $('status').textContent=connected()?'Verbunden mit '+(device.name||'Calliope'):'Nicht verbunden'; $('connect').textContent=connected()?'Trennen':'Bluetooth verbinden'; }
-async function send(s){if(!connected())return;pending=s;if(busy)return;busy=true;const g=generation;try{while(pending!==null&&g===generation&&connected()){const data=encoder.encode(pending);pending=null;const c=ch;if(c.properties.writeWithoutResponse&&c.writeValueWithoutResponse)await c.writeValueWithoutResponse(data);else if(c.properties.write&&c.writeValueWithResponse)await c.writeValueWithResponse(data);else await c.writeValue(data);}}catch(e){$('error').textContent='Senden fehlgeschlagen: '+e.message;pending=null;clearInput();if(device?.gatt?.connected)device.gatt.disconnect();}finally{busy=false;if(pending!==null&&connected())send(pending);}}
-function display(){ $('xval').textContent=x;$('yval').textContent=y;const r=joy.clientWidth*.36;stick.style.transform=`translate(${x*r/100}px,${-y*r/100}px)`;}
-const fmt=v=>(v>=0?'+':'-')+String(Math.abs(v)).padStart(2,'0');
-function command(){return 'X'+fmt(x)+',Y'+fmt(y)+'\n';}
-function clearInput(){pointer=null;dir=null;x=y=0;display();}
-function stop(){clearInput();send('X+00,Y+00\n');}
-function release(e){if(e.pointerId===pointer)stop();}
-function bind(el,start){el.addEventListener('pointerdown',e=>{if(!connected()||pointer!==null)return;e.preventDefault();pointer=e.pointerId;el.setPointerCapture(pointer);start(e);});for(const event of ['pointerup','pointercancel','lostpointercapture'])el.addEventListener(event,release);}
-function move(e){const r=joy.getBoundingClientRect(),max=r.width*.36;if(!max)return;let dx=(e.clientX-r.left-r.width/2)/max,dy=(r.top+r.height/2-e.clientY)/max;const len=Math.hypot(dx,dy);if(len>1){dx/=len;dy/=len;}x=Math.round(dx*100);y=Math.round(dy*100);display();send(command());}
-bind(joy,move);joy.addEventListener('pointermove',e=>{if(e.pointerId===pointer)move(e);});window.addEventListener('blur',stop);document.addEventListener('visibilitychange',()=>{if(document.hidden)stop();});
-function disconnected(){generation++;pending=null;ch=null;clearInput();status();}
-$('connect').onclick=async()=>{if(connecting)return;$('error').textContent='';if(connected()){stop();device.gatt.disconnect();disconnected();return;}if(!navigator.bluetooth){$('error').textContent='Web Bluetooth fehlt. iPhone: Bluefy, Android: Chrome.';return;}connecting=true;$('connect').disabled=true;try{device=await navigator.bluetooth.requestDevice({acceptAllDevices:true,optionalServices:[SERVICE]});device.addEventListener('gattserverdisconnected',disconnected);const server=await device.gatt.connect();const service=await server.getPrimaryService(SERVICE);ch=await service.getCharacteristic(RX);generation++;clearInput();status();send(command());}catch(e){$('error').textContent='Verbindung fehlgeschlagen: '+e.message;if(device?.gatt?.connected)device.gatt.disconnect();disconnected();}finally{connecting=false;$('connect').disabled=false;}};
-setInterval(()=>{if(pointer!==null&&connected())send(command());},50);status();display();
-</script></body></html>
+
+const $ = id => document.getElementById(id);
+
+const joy = $('joy');
+const stick = $('stick');
+const encoder = new TextEncoder();
+
+const SERVICE = '6e400001-b5a3-f393-e0a9-e50e24dcca9e';
+const RX = '6e400003-b5a3-f393-e0a9-e50e24dcca9e';
+
+let device = null;
+let ch = null;
+let busy = false;
+let pending = null;
+let generation = 0;
+let pointer = null;
+let x = 0;
+let y = 0;
+let connecting = false;
+
+const connected = () =>
+    !!(device?.gatt?.connected && ch);
+
+
+// Bluetooth-Status anzeigen
+
+function status() {
+
+    $('status').textContent = connected()
+        ? 'Verbunden mit ' + (device.name || 'Calliope')
+        : 'Nicht verbunden';
+
+    $('connect').textContent = connected()
+        ? 'Trennen'
+        : 'Bluetooth verbinden';
+
+}
+
+
+// Bluetooth-Befehle senden
+
+async function send(s) {
+
+    if (!connected()) return;
+
+    pending = s;
+
+    if (busy) return;
+
+    busy = true;
+
+    const g = generation;
+
+    try {
+
+        while (
+            pending !== null &&
+            g === generation &&
+            connected()
+        ) {
+
+            const data = encoder.encode(pending);
+
+            pending = null;
+
+            const c = ch;
+
+            if (
+                c.properties.writeWithoutResponse &&
+                c.writeValueWithoutResponse
+            ) {
+
+                await c.writeValueWithoutResponse(data);
+
+            } else if (
+                c.properties.write &&
+                c.writeValueWithResponse
+            ) {
+
+                await c.writeValueWithResponse(data);
+
+            } else {
+
+                await c.writeValue(data);
+
+            }
+        }
+
+    } catch (e) {
+
+        if (g === generation) {
+
+            $('error').textContent =
+                'Senden fehlgeschlagen: ' + e.message;
+
+            pending = null;
+
+            clearInput();
+
+            if (device?.gatt?.connected) {
+                device.gatt.disconnect();
+            }
+        }
+
+    } finally {
+
+        busy = false;
+
+        if (pending !== null && connected()) {
+            send(pending);
+        }
+
+    }
+
+}
+
+
+// Joystickposition anzeigen
+
+function display() {
+
+    $('xval').textContent = x;
+    $('yval').textContent = y;
+
+    const r = joy.clientWidth * .36;
+
+    stick.style.transform =
+        `translate(${x*r/100}px,${-y*r/100}px)`;
+
+}
+
+
+// Koordinaten formatieren
+
+const fmt = v =>
+    (v >= 0 ? '+' : '-') +
+    String(Math.abs(v)).padStart(2, '0');
+
+
+// Fahrbefehl erzeugen
+
+function command() {
+
+    return 'X' + fmt(x) + ',Y' + fmt(y) + '\n';
+
+}
+
+
+// Joystick vollständig zurücksetzen
+
+function clearInput() {
+
+    const oldPointer = pointer;
+
+    pointer = null;
+
+    x = 0;
+    y = 0;
+
+    if (oldPointer !== null) {
+
+        try {
+
+            if (joy.hasPointerCapture(oldPointer)) {
+                joy.releasePointerCapture(oldPointer);
+            }
+
+        } catch (e) {
+            // Pointer wurde bereits freigegeben.
+        }
+
+    }
+
+    display();
+
+}
+
+
+// Fahrzeug stoppen
+
+function stop() {
+
+    clearInput();
+
+    send('X+00,Y+00\n');
+
+}
+
+
+// Loslassen des Joysticks
+
+function release(e) {
+
+    if (e.pointerId === pointer) {
+        stop();
+    }
+
+}
+
+
+// Joystickposition berechnen
+
+function move(e) {
+
+    const r = joy.getBoundingClientRect();
+
+    const max = r.width * .36;
+
+    if (!max) return;
+
+    let dx =
+        (e.clientX - r.left - r.width / 2) / max;
+
+    let dy =
+        (r.top + r.height / 2 - e.clientY) / max;
+
+    const len = Math.hypot(dx, dy);
+
+    if (len > 1) {
+
+        dx /= len;
+        dy /= len;
+
+    }
+
+    x = Math.round(dx * 100);
+    y = Math.round(dy * 100);
+
+    display();
+
+    send(command());
+
+}
+
+
+// Joystick drücken
+
+joy.addEventListener('pointerdown', e => {
+
+    e.preventDefault();
+
+    if (!connected()) return;
+
+    // Nur primäre Maustaste verwenden
+
+    if (e.pointerType === 'mouse' && e.button !== 0) {
+        return;
+    }
+
+    // Alten Touch-Zustand zurücksetzen
+
+    if (pointer !== null) {
+        stop();
+    }
+
+    pointer = e.pointerId;
+
+    try {
+
+        joy.setPointerCapture(pointer);
+
+    } catch (e) {
+
+        stop();
+        return;
+
+    }
+
+    move(e);
+
+}, { passive: false });
+
+
+// Joystick bewegen
+
+joy.addEventListener('pointermove', e => {
+
+    if (e.pointerId === pointer) {
+
+        e.preventDefault();
+
+        move(e);
+
+    }
+
+}, { passive: false });
+
+
+// Joystick loslassen oder Touch abbrechen
+
+for (const event of [
+    'pointerup',
+    'pointercancel',
+    'lostpointercapture'
+]) {
+
+    joy.addEventListener(event, release);
+
+}
+
+
+// Zusätzliche Touch-Sicherheit
+// Besonders für iPhone und Bluefy
+
+document.addEventListener('contextmenu', e => {
+
+    e.preventDefault();
+
+    stop();
+
+}, true);
+
+
+document.addEventListener('selectstart', e => {
+
+    e.preventDefault();
+
+    stop();
+
+}, true);
+
+
+document.addEventListener('dragstart', e => {
+
+    e.preventDefault();
+
+    stop();
+
+}, true);
+
+
+// Loslassen außerhalb des Joysticks erkennen
+
+document.addEventListener(
+    'pointerup',
+    release,
+    true
+);
+
+document.addEventListener(
+    'pointercancel',
+    release,
+    true
+);
+
+
+// Zusätzliche Absicherung für Touch-Geräte
+
+document.addEventListener('touchend', e => {
+
+    if (e.touches.length === 0 && pointer !== null) {
+        stop();
+    }
+
+}, { passive: true, capture: true });
+
+
+document.addEventListener('touchcancel', stop, true);
+
+
+// Beim Verlassen der Webseite stoppen
+
+window.addEventListener('blur', stop);
+
+window.addEventListener('pagehide', stop);
+
+
+document.addEventListener('visibilitychange', () => {
+
+    if (document.hidden) {
+        stop();
+    }
+
+});
+
+
+// Anzeige bei Änderung der Bildschirmgröße aktualisieren
+
+window.addEventListener('resize', () => {
+
+    stop();
+
+});
+
+
+// Bluetooth-Verbindung unterbrochen
+
+function disconnected() {
+
+    generation++;
+
+    pending = null;
+    ch = null;
+
+    clearInput();
+
+    status();
+
+}
+
+
+// Bluetooth verbinden oder trennen
+
+$('connect').onclick = async () => {
+
+    if (connecting) return;
+
+    $('error').textContent = '';
+
+    if (connected()) {
+
+        stop();
+
+        device.gatt.disconnect();
+
+        disconnected();
+
+        return;
+
+    }
+
+    if (!navigator.bluetooth) {
+
+        $('error').textContent =
+            'Web Bluetooth fehlt. iPhone: Bluefy, Android: Chrome.';
+
+        return;
+
+    }
+
+    connecting = true;
+
+    $('connect').disabled = true;
+
+    try {
+
+        if (device) {
+
+            device.removeEventListener(
+                'gattserverdisconnected',
+                disconnected
+            );
+
+        }
+
+        device = await navigator.bluetooth.requestDevice({
+
+            acceptAllDevices: true,
+
+            optionalServices: [SERVICE]
+
+        });
+
+        device.addEventListener(
+            'gattserverdisconnected',
+            disconnected
+        );
+
+        const server = await device.gatt.connect();
+
+        const service =
+            await server.getPrimaryService(SERVICE);
+
+        ch = await service.getCharacteristic(RX);
+
+        generation++;
+
+        clearInput();
+
+        status();
+
+        send(command());
+
+    } catch (e) {
+
+        $('error').textContent =
+            'Verbindung fehlgeschlagen: ' + e.message;
+
+        if (device?.gatt?.connected) {
+            device.gatt.disconnect();
+        }
+
+        disconnected();
+
+    } finally {
+
+        connecting = false;
+
+        $('connect').disabled = false;
+
+    }
+
+};
+
+
+// Fahrbefehle alle 50 ms wiederholen
+// Nur solange der Joystick aktiv ist
+
+setInterval(() => {
+
+    if (pointer !== null && connected()) {
+
+        if (document.hidden) {
+
+            stop();
+
+        } else {
+
+            send(command());
+
+        }
+
+    }
+
+}, 50);
+
+
+// Webseite initialisieren
+
+status();
+
+display();
+
+</script>
+
+</body>
+</html>
