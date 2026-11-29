@@ -1,4 +1,3 @@
-
 <!doctype html>
 <html lang="de">
 <head>
@@ -9,6 +8,20 @@
 <style>
 * {
     box-sizing: border-box;
+}
+
+/* Textauswahl und iOS-Kontextmenü verhindern */
+
+html, body, button, .pad, .pad * {
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+    -webkit-tap-highlight-color: transparent;
+}
+
+.pad, .pad * {
+    touch-action: none;
+    -webkit-user-drag: none;
 }
 
 body {
@@ -146,13 +159,15 @@ let busy = false;
 let pending = null;
 let generation = 0;
 let pointer = null;
+let pointerElement = null;
 let dir = null;
-let x = 0;
-let y = 0;
 let connecting = false;
 
 const connected = () =>
     !!(device?.gatt?.connected && ch);
+
+
+// Bluetooth-Status anzeigen
 
 function status() {
 
@@ -164,6 +179,9 @@ function status() {
         ? 'Trennen'
         : 'Bluetooth verbinden';
 }
+
+
+// Bluetooth-Befehle senden
 
 async function send(s) {
 
@@ -186,6 +204,7 @@ async function send(s) {
         ) {
 
             const data = encoder.encode(pending);
+
             pending = null;
 
             const c = ch;
@@ -213,15 +232,18 @@ async function send(s) {
 
     } catch (e) {
 
-        $('error').textContent =
-            'Senden fehlgeschlagen: ' + e.message;
+        if (g === generation) {
 
-        pending = null;
+            $('error').textContent =
+                'Senden fehlgeschlagen: ' + e.message;
 
-        clearInput();
+            pending = null;
 
-        if (device?.gatt?.connected) {
-            device.gatt.disconnect();
+            clearInput();
+
+            if (device?.gatt?.connected) {
+                device.gatt.disconnect();
+            }
         }
 
     } finally {
@@ -233,6 +255,9 @@ async function send(s) {
         }
     }
 }
+
+
+// Aktive Pfeiltaste hervorheben
 
 function display() {
 
@@ -246,6 +271,9 @@ function display() {
     });
 }
 
+
+// Fahrbefehl erzeugen
+
 function command() {
 
     return dir
@@ -253,14 +281,36 @@ function command() {
         : 'X+00,Y+00\n';
 }
 
+
+// Tastenzustand vollständig zurücksetzen
+
 function clearInput() {
 
+    const oldPointer = pointer;
+    const oldElement = pointerElement;
+
     pointer = null;
+    pointerElement = null;
     dir = null;
-    x = y = 0;
+
+    if (oldElement && oldPointer !== null) {
+
+        try {
+
+            if (oldElement.hasPointerCapture(oldPointer)) {
+                oldElement.releasePointerCapture(oldPointer);
+            }
+
+        } catch (e) {
+            // Pointer wurde bereits freigegeben.
+        }
+    }
 
     display();
 }
+
+
+// Fahrzeug stoppen
 
 function stop() {
 
@@ -269,6 +319,9 @@ function stop() {
     send('X+00,Y+00\n');
 }
 
+
+// Loslassen einer Pfeiltaste
+
 function release(e) {
 
     if (e.pointerId === pointer) {
@@ -276,20 +329,45 @@ function release(e) {
     }
 }
 
+
+// Pfeiltasten mit Touch-Steuerung verbinden
+
 function bind(el, start) {
 
     el.addEventListener('pointerdown', e => {
 
-        if (!connected() || pointer !== null) return;
-
         e.preventDefault();
 
-        pointer = e.pointerId;
+        if (!connected()) return;
 
-        el.setPointerCapture(pointer);
+        // Nur primäre Maustaste verwenden
+
+        if (e.pointerType === 'mouse' && e.button !== 0) {
+            return;
+        }
+
+        // Einen alten Tastenzustand zurücksetzen
+
+        if (pointer !== null) {
+            stop();
+        }
+
+        pointer = e.pointerId;
+        pointerElement = el;
+
+        try {
+
+            el.setPointerCapture(pointer);
+
+        } catch (e) {
+
+            stop();
+            return;
+        }
 
         start(e);
-    });
+
+    }, { passive: false });
 
     for (const event of [
         'pointerup',
@@ -298,8 +376,16 @@ function bind(el, start) {
     ]) {
 
         el.addEventListener(event, release);
+
     }
+
+    el.addEventListener('click', e => {
+        e.preventDefault();
+    });
 }
+
+
+// Vier Pfeiltasten vorbereiten
 
 document.querySelectorAll('[data-dir]').forEach(b => {
 
@@ -310,17 +396,86 @@ document.querySelectorAll('[data-dir]').forEach(b => {
         display();
 
         send(command());
+
     });
 });
 
+
+// Zusätzliche Touch-Sicherheit
+// Besonders für iPhone und Bluefy
+
+document.addEventListener('contextmenu', e => {
+
+    e.preventDefault();
+
+    stop();
+
+}, true);
+
+
+document.addEventListener('selectstart', e => {
+
+    e.preventDefault();
+
+    stop();
+
+}, true);
+
+
+document.addEventListener('dragstart', e => {
+
+    e.preventDefault();
+
+    stop();
+
+}, true);
+
+
+// Loslassen auch außerhalb einer Pfeiltaste erkennen
+
+document.addEventListener(
+    'pointerup',
+    release,
+    true
+);
+
+document.addEventListener(
+    'pointercancel',
+    release,
+    true
+);
+
+
+// Zusätzliche Absicherung für Touch-Geräte
+
+document.addEventListener('touchend', e => {
+
+    if (e.touches.length === 0 && pointer !== null) {
+        stop();
+    }
+
+}, { passive: true, capture: true });
+
+
+document.addEventListener('touchcancel', stop, true);
+
+
+// Beim Verlassen der Webseite stoppen
+
 window.addEventListener('blur', stop);
+
+window.addEventListener('pagehide', stop);
 
 document.addEventListener('visibilitychange', () => {
 
     if (document.hidden) {
         stop();
     }
+
 });
+
+
+// Bluetooth-Verbindung unterbrochen
 
 function disconnected() {
 
@@ -333,6 +488,9 @@ function disconnected() {
 
     status();
 }
+
+
+// Bluetooth verbinden oder trennen
 
 $('connect').onclick = async () => {
 
@@ -364,6 +522,14 @@ $('connect').onclick = async () => {
     $('connect').disabled = true;
 
     try {
+
+        if (device) {
+
+            device.removeEventListener(
+                'gattserverdisconnected',
+                disconnected
+            );
+        }
 
         device = await navigator.bluetooth.requestDevice({
 
@@ -412,13 +578,29 @@ $('connect').onclick = async () => {
     }
 };
 
+
+// Fahrbefehle alle 50 ms wiederholen
+// Nur solange eine Pfeiltaste aktiv ist
+
 setInterval(() => {
 
-    if (pointer !== null && connected()) {
-        send(command());
+    if (pointer !== null && dir !== null && connected()) {
+
+        if (document.hidden) {
+
+            stop();
+
+        } else {
+
+            send(command());
+
+        }
     }
 
 }, 50);
+
+
+// Webseite initialisieren
 
 status();
 
